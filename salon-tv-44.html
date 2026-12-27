@@ -11,6 +11,7 @@
 body{margin:0;background:#15131a;color:#eee;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px 10px 30px}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
 button:focus-visible,a:focus-visible{outline:2px solid #ffd166}
+#remote{order:1}body>#link,body>label,body>div:not(#tv):not(#remote),body>#msg{order:2}body>p.note:not(#msg){order:3}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -133,7 +134,7 @@ canvas{width:100%;height:100%}
  </div>
  <div class="g" id="nums"></div>
 </div>
-<p class="note">Bu bir simülasyondur. Yayın eklenmemiş kanalların görüntüsü ve program adları temsilidir; hiçbir kanal veya şirketle bağlantısı yoktur. Gerçek yayın için ekranın altındaki mavi düğmeyi kullan. Netflix ve Prime Video üyelik ister.</p>
+<p class="note">Bu bir simülasyondur. Yayın eklenmemiş kanalların görüntüsü ve program adları temsilidir; hiçbir kanal veya şirketle bağlantısı yoktur. Gerçek yayın için kumandanın altındaki mavi düğmeyi kullan. Netflix ve Prime Video üyelik ister.</p>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -301,19 +302,19 @@ $('photo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return
  img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
   photo=cv.toDataURL('image/jpeg',.82);
   try{localStorage.setItem('salontv-photo',photo);$('msg').textContent='Fotoğraf ana ekrana kondu.'}catch(_){$('msg').textContent='Fotoğraf kondu ama kaydedilemedi; sayfayı kapatınca gider.'}
-  if(!on)power();view='home';render()};
+  if(!on)power();view='home';render();scrollTo(0,0)};
  img.onerror=()=>{$('msg').textContent='Bu fotoğraf açılamadı, başka bir tane dene.'};
  img.src=u};
 $('nophoto').onclick=()=>{photo='';try{localStorage.removeItem('salontv-photo')}catch(e){}$('msg').textContent='Fotoğraf kaldırıldı.';render()};
 $('video').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  if(!on)power();clearTimeout(power.t);$('boot').hidden=true;
- if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(f);view='myvideo';$('vid').src=vurl;render();
+ if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(f);view='myvideo';$('vid').src=vurl;render();scrollTo(0,0);
  $('vid').play().catch(()=>{$('msg').textContent='Videoyu başlatmak için oynat düğmesine dokun.'})};
 $('vid').onerror=()=>{$('msg').textContent='Bu video açılamadı, başka bir tane dene.'};
 function visit(){const u=address($('url').value);
  if(!u){$('msg').textContent='Adresi anlayamadım. Örnek: wikipedia.org';return}
  if(!on)power();clearTimeout(power.t);$('boot').hidden=true;
- site=u;view='web';$('url').blur();$('msg').textContent='Bazı siteler başka sayfanın içinde açılmaya izin vermez.';render()}
+ site=u;view='web';scrollTo(0,0);$('url').blur();$('msg').textContent='Bazı siteler başka sayfanın içinde açılmaya izin vermez.';render()}
 $('go').onclick=visit;$('url').onkeydown=e=>{if(e.key==='Enter')visit()};
 $('close').onclick=()=>document.body.classList.remove('big');
 render();requestAnimationFrame(frame);
