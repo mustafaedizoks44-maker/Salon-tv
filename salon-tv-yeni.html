@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salon TV Simülatörü</title>
+<meta name="claude:search" content="Kumandalı bir akıllı televizyon simülasyonu. Canlı kanallar arasında geçiş yapılır, uygulama ekranları açılır, iki farklı ana ekran görünümü seçilir. Kanal görüntüleri temsilidir, gerçek yayınlar için resmi sitelere bağlantı vardır.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:#15131a;color:#eee;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px 10px 30px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:2px solid #ffd166}
+#pad{order:0}#remote{order:1}body>#link,body>label,body>div:not(#tv):not(#remote):not(#pad),body>#msg{order:2}body>p.note:not(#msg){order:3}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#tv{width:calc(100% + 16px);max-width:900px}
+#close{display:none}
+#console{display:flex;align-items:center;gap:8px;margin:6px 8px 0 auto;font-size:12px;font-weight:700}
+#console i{width:54px;height:16px;border-radius:5px;background:linear-gradient(#eef0f6 45%,#14141a 45%,#14141a 60%,#eef0f6 60%);box-shadow:0 0 8px #4da3ff}
+#pad{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:340px;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad button{background:#3a3a43;border-radius:12px;font-weight:800;min-height:48px;touch-action:none}
+#pad .d{display:grid;grid-template-columns:repeat(3,52px);gap:4px}
+#pad .a{display:flex;flex-direction:column;gap:10px;align-items:center}
+#pad [data-m=shoot]{width:96px;height:96px;border-radius:50%;background:#2a6df4}
+#pad #restart{min-height:34px;padding:0 12px;font-size:12px}
+body.big #console{display:none}
+body.big{overflow:hidden}
+body.big #tv{position:fixed;z-index:9;left:50%;top:50%;width:min(100vw,177vh);max-width:none;transform:translate(-50%,-50%)}
+body.big #frame{border:0;border-radius:0;padding:0}
+body.big #neck,body.big #foot,body.big #led{display:none}
+body.big::before{content:"";position:fixed;inset:0;background:#000;z-index:8}
+body.big #close{display:block;position:fixed;z-index:10;top:max(10px,env(safe-area-inset-top));right:10px;background:#333d;border-radius:20px;padding:8px 14px}
+@media (orientation:portrait){body.big #tv{width:min(100vh,177vw);width:min(100dvh,177dvw);transform:translate(-50%,-50%) rotate(90deg)}}
+#frame{background:#050505;border:1px solid #444;border-radius:7px;padding:3px 3px 9px;box-shadow:0 20px 50px #000a;position:relative}
+#led{position:absolute;bottom:3px;left:50%;width:16px;height:3px;border-radius:2px;background:#d33}
+#led.on{background:#4ad66d}
+#screen{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;container-type:size;font-size:13px}
+#screen>*{position:absolute;inset:0}
+#neck{width:36px;height:7px;background:#222;margin:0 auto}
+#foot{width:120px;height:4px;background:#333;margin:0 auto;border-radius:8px}
+canvas{width:100%;height:100%}
+#ui{font-size:2.9cqw;overflow:hidden;display:flex;flex-direction:column}
+.android{background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);padding:3cqw}
+.apple{background:linear-gradient(160deg,#5b4b8a,#c06c84 60%,#f8b195);padding:3cqw;justify-content:flex-end}
+.top{display:flex;justify-content:space-between;margin-bottom:2cqw;font-weight:600}
+.row{display:flex;gap:1.6cqw;margin-bottom:2.4cqw}
+.tile{flex:1;min-width:0;height:11cqw;border-radius:1.2cqw;background:#ffffff1f;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;border:.5cqw solid transparent;transition:transform .15s}
+.apple .tile{border-radius:2.6cqw;background:#ffffff38;height:13cqw}
+.tile.f{transform:scale(1.09);background:#fff;color:#111}
+.hero{flex:1;border-radius:1.5cqw;background:linear-gradient(90deg,#0009,#0001),linear-gradient(120deg,#e07a5f,#3d405b);margin-bottom:2.4cqw;padding:2cqw;display:flex;align-items:flex-end;font-weight:700;font-size:3.6cqw;min-height:0}
+#osd{pointer-events:none;font-size:3cqw}
+.banner{position:absolute;left:3cqw;right:3cqw;bottom:6cqw;background:#000c;border-radius:1.5cqw;padding:1.6cqw 2.4cqw;display:flex;gap:2.4cqw;align-items:center}
+.banner b.n{font-size:6cqw}
+.tag{position:absolute;top:2cqw;right:2cqw;background:#0009;padding:.5cqw 1.4cqw;border-radius:1cqw;font-size:2.3cqw}
+.bug{position:absolute;top:2cqw;left:2cqw;font-weight:800;text-shadow:0 1px 3px #000}
+.vol{position:absolute;left:25cqw;right:25cqw;top:5cqw;background:#000c;padding:1.4cqw;border-radius:1cqw;text-align:center}
+.vol i{display:block;height:1cqw;background:#ffd166;margin-top:1cqw}
+.list{flex:1;overflow:hidden;min-height:0}
+.li{display:flex;gap:2cqw;padding:.7cqw 1.5cqw;border-radius:.8cqw}
+.li.f{background:#fff;color:#111;font-weight:700}
+.li span:last-child{margin-left:auto;opacity:.7}
+#off{background:#000;transition:opacity .4s}
+#boot{display:flex;align-items:center;justify-content:center;background:#000;font-size:6cqw;font-weight:800;letter-spacing:.05em}
+#link{display:block;text-align:center;margin:12px auto;padding:11px;max-width:420px;border-radius:10px;background:#2a6df4;color:#fff;text-decoration:none;font-weight:700}
+</style>
+<button id="close">✕ Küçült</button>
+<div id="tv">
+ <div id="frame">
+  <div id="screen">
+   <canvas id="cv" width="640" height="360"></canvas>
+   <iframe id="yt" hidden title="Canlı yayın" style="border:0;width:100%;height:100%" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+   <video id="vid" hidden playsinline controls style="width:100%;height:100%;background:#000"></video>
+   <iframe id="web" hidden title="Web sitesi" style="border:0;width:100%;height:100%;background:#fff" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+   <canvas id="game" hidden width="640" height="360"></canvas>
+   <div id="ui" hidden></div>
+   <div id="osd"></div>
+   <div id="boot" hidden></div>
+   <div id="off"></div>
+  </div>
+  <div id="led"></div>
+ </div>
+ <div id="neck"></div><div id="foot"></div>
+ <button id="console" aria-label="Oyun konsolunu aç"><i></i><span>🎮 Oyun konsolu</span></button>
+</div>
+<div id="pad" hidden>
+ <div class="d"><span></span><button data-m="u">▲</button><span></span><button data-m="l">◀</button><span></span><button data-m="r">▶</button><span></span><button data-m="d">▼</button><span></span></div>
+ <div class="a"><button data-m="shoot">ŞUT</button><button id="restart">Yeni maç</button></div>
+</div>
+<a id="link" hidden target="_blank" rel="noopener"></a>
+<label style="width:100%;max-width:420px;margin-top:8px;background:#3a3a43;border-radius:8px;padding:11px;text-align:center;font-weight:700;cursor:pointer">🎞️ Video oynat<input id="video" type="file" accept="video/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div style="display:flex;gap:6px;width:100%;max-width:420px;margin-top:8px">
+ <input id="url" aria-label="Web sitesi adresi" placeholder="Web sitesi yaz (ör. wikipedia.org)" inputmode="url" autocapitalize="off" autocorrect="off" style="flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;font-size:16px">
+ <button id="go" style="background:#3a3a43;border-radius:8px;padding:0 14px">Aç</button>
+</div>
+<div style="display:flex;gap:6px;width:100%;max-width:420px;margin:10px 0">
+ <label style="flex:1;background:#3a3a43;border-radius:8px;padding:11px;text-align:center;font-weight:700;cursor:pointer">🖼️ Fotoğraf seç<input id="photo" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+ <button id="nophoto" style="background:#3a3a43;border-radius:8px;padding:0 14px">Fotoğrafı kaldır</button>
+</div>
+<div style="display:flex;gap:6px;width:100%;max-width:420px">
+ <input id="src" aria-label="YouTube canlı yayın bağlantısı" placeholder="Bu kanala YouTube canlı bağlantısı yapıştır" style="flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;font-size:16px">
+ <button id="add" style="background:#3a3a43;border-radius:8px;padding:0 14px">Kaydet</button>
+</div>
+<p id="msg" class="note" role="status"></p>
+
+<style>
+.android,.apple{background-size:cover;background-position:center}
+.android{padding:2.4cqw 3cqw;justify-content:space-between}
+.android .top{align-items:center;margin:0;text-shadow:0 1px 3px #000}
+.tabs{display:flex;gap:1.2cqw;font-size:2.5cqw}
+.tabs span{padding:.6cqw 1.8cqw;border-radius:9cqw}
+.tabs span:first-child{background:#fff;color:#111}
+.cap{font-size:2.3cqw;margin-bottom:1cqw;text-shadow:0 1px 3px #000}
+.android .row{margin-bottom:1.6cqw}
+.android .tile{height:11cqw;border-radius:1cqw;flex-direction:column;gap:.6cqw;box-shadow:0 1cqw 2cqw #0007;text-shadow:0 1px 2px #0008}
+.apple{padding:3cqw;justify-content:flex-end}
+.apple .top{margin-bottom:auto;text-shadow:0 1px 3px #000}
+.dock{background:#ffffff2e;backdrop-filter:blur(8px);border-radius:3cqw;padding:2cqw 2cqw .4cqw}
+.apple .tile{height:11.5cqw;border-radius:2.2cqw;flex-direction:column;gap:.5cqw;text-shadow:0 1px 2px #0008}
+.tile i{font-style:normal;font-size:4cqw;line-height:1}
+.tile.f{background:#fff!important;color:#111;text-shadow:none!important;box-shadow:0 1.5cqw 3cqw #000a}
+</style>
+<style>
+#remote{margin-top:8px;width:100%;max-width:250px;background:linear-gradient(#2b2b31,#1b1b1f);border-radius:24px;padding:10px 12px 8px;box-shadow:inset 0 1px 0 #ffffff22,0 12px 30px #0008}
+#remote .g{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:7px}
+#remote button{background:#3a3a43;border-radius:9px;min-height:32px;padding:2px;line-height:1.15;font-size:11px;font-weight:600;box-shadow:0 3px 0 #0008}
+#remote button:active{transform:translateY(2px);box-shadow:none;background:#55555f}
+#remote .red{background:#c0392b}
+#remote .ok{background:#eee;color:#111;border-radius:50%}
+#remote .arrow{font-size:14px}
+.note{font-size:12px;opacity:.65;max-width:420px;text-align:center;line-height:1.5}
+</style>
+<div id="remote">
+ <div class="g">
+  <button class="red" data-k="power">⏻ Aç/Kapat</button><button data-k="os">Sistem değiştir</button><button data-k="full">⛶ Büyüt</button>
+  <button data-k="home">⌂ Ana ekran</button><button data-k="tv">📺 Canlı TV</button><button data-k="guide">Rehber</button>
+ </div>
+ <div class="g">
+  <span></span><button class="arrow" data-k="up" aria-label="Yukarı">▲</button><span></span>
+  <button class="arrow" data-k="left" aria-label="Sol">◀</button><button class="ok" data-k="ok">OK</button><button class="arrow" data-k="right" aria-label="Sağ">▶</button>
+  <button data-k="back">↩ Geri</button><button class="arrow" data-k="down" aria-label="Aşağı">▼</button><button data-k="mute">🔇 Sessiz</button>
+ </div>
+ <div class="g">
+  <button data-k="vu">Ses +</button><span></span><button data-k="cu">Kanal +</button>
+  <button data-k="vd">Ses −</button><span></span><button data-k="cd">Kanal −</button>
+ </div>
+ <div class="g" id="nums"></div>
+</div>
+<p class="note">Bu bir simülasyondur. Yayın eklenmemiş kanalların görüntüsü ve program adları temsilidir; hiçbir kanal veya şirketle bağlantısı yoktur. Gerçek yayın için kumandanın altındaki mavi düğmeyi kullan. Netflix ve Prime Video üyelik ister.</p>
+
+<script>
+const $=id=>document.getElementById(id);
+const trt='https://www.trtizle.com';
+const yt=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+const CH=[
+ ['TRT 1','dizi',trt,'Akşam Dizisi'],['TRT 2','belge',trt,'Kültür Sanat'],['TRT Haber','haber',trt,'Ana Haber'],
+ ['TRT Spor','spor',trt,'Maç Keyfi'],['TRT Çocuk','cocuk',trt,'Çizgi Film Saati'],['TRT Belgesel','belge',trt,'Doğanın İzinde'],
+ ['TRT Müzik','muzik',trt,'Müzik Kutusu'],['Kanal D','dizi',yt('Kanal D canlı yayın'),'Yerli Dizi'],['ATV','dizi',yt('ATV canlı yayın'),'Yarışma Zamanı'],
+ ['Show TV','muzik',yt('Show TV canlı yayın'),'Eğlence Programı'],['Star TV','dizi',yt('Star TV canlı yayın'),'Sinema Kuşağı'],['NOW','haber',yt('NOW TV canlı yayın'),'Haber Bülteni'],['TV8','muzik',yt('TV8 canlı yayın'),'Yetenek Gecesi']];
+const APPS={
+ 'YouTube':['https://www.youtube.com',['Trend videolar','Müzik','Oyun','Yemek tarifleri','Spor özetleri']],
+ 'Netflix':['https://www.netflix.com',['Dizilere göz at','Filmler','Belgeseller','Çocuk','Listem']],
+ 'Prime Video':['https://www.primevideo.com',['Filmler','Diziler','Kiralık','Çocuk','İzleme listem']]};
+const LOOK={'Canlı TV':['📺','#c0392b,#6d1f17'],'YouTube':['▶️','#444b5a,#1d2129'],'Netflix':['🎬','#5b3a8e,#241537'],'Prime Video':['🍿','#1f7a8c,#0d323b'],'Rehber':['📋','#3d6b45,#182d1c'],'TRT Çocuk':['🧸','#e58e26,#8a4b0c'],'TRT Spor':['⚽','#2e86de,#123b66'],'TRT Belgesel':['🌍','#8d6e63,#3e2c27']};
+const art=(a,b,extra)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="160" height="90" fill="url(#g)"/>${extra}</svg>`)}")`;
+const WALL={android:art('#07111f','#1d4e5f','<circle cx="125" cy="22" r="9" fill="#f5f1d0"/><path d="M0 70 35 38 62 62 98 30 160 72V90H0Z" fill="#0d2b36"/><path d="M0 82 50 58 92 80 130 62 160 76V90H0Z" fill="#06171f"/>'),
+ apple:art('#3b2a6b','#f29e7a','<circle cx="80" cy="58" r="17" fill="#ffe0a3"/><path d="M0 62Q40 48 80 62T160 60V90H0Z" fill="#6d4a7e"/><path d="M0 74Q50 60 100 76T160 72V90H0Z" fill="#33264f"/>')};
+let photo='';try{photo=localStorage.getItem('salontv-photo')||''}catch(e){}
+function tiles(i){return `<div class="row">${ROWS[i].map((n,j)=>`<button class="tile ${i===r&&j===c?'f':''}" style="background:linear-gradient(150deg,${LOOK[n][1]})" data-r="${i}" data-c="${j}"><i>${LOOK[n][0]}</i><span>${n}</span></button>`).join('')}</div>`}
+const ROWS=[['Canlı TV','YouTube','Netflix','Prime Video'],['Rehber','TRT Çocuk','TRT Spor','TRT Belgesel']];
+
+let on=false,view='home',os='android',ch=0,vol=4,muted=false,r=0,c=0,sel=0,app='',playing='',num='',bannerT=0,volT=0,staticT=0,timer;
+try{const s=JSON.parse(localStorage.getItem('salontv'));if(s){ch=s.ch%CH.length||0;os=s.os==='apple'?'apple':'android';vol=s.vol??4}}catch(e){}
+const save=()=>{try{localStorage.setItem('salontv',JSON.stringify({ch,os,vol}))}catch(e){}};
+
+/* GERÇEK YAYINLAR: sitendeki herkes görsün diye buraya ekle.
+   Değer: YouTube kanal kimliği (UC...) veya canlı videonun kimliği (11 karakter). */
+const SRC={'TRT Haber':'UCBgTP2LOFVPmq15W-RH-WXA','TRT Spor':'UCfYNqluOf8EbQkL44otydMw'};
+let mine={};try{mine=JSON.parse(localStorage.getItem('salontv-src'))||{}}catch(e){}
+const source=()=>mine[CH[ch][0]]||SRC[CH[ch][0]];
+const live=()=>on&&view==='tv'&&source();
+let cur='';
+const cmd=(func,args=[])=>$('yt').contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube.com');
+const sound=()=>{if(muted||!vol)cmd('mute');else{cmd('unMute');cmd('setVolume',[vol*10])}};
+function player(){const id=live()||'',f=$('yt');
+ if(id!==cur){cur=id;f.hidden=!id;if(id){const q='autoplay=1&playsinline=1&enablejsapi=1';f.src='https://www.youtube.com/embed/'+(id.startsWith('UC')?'live_stream?channel='+id+'&':id+'?')+q}else f.src='about:blank'}
+ else if(id)sound()}
+$('yt').onload=()=>setTimeout(sound,800);
+function parse(v){v=v.trim();const m=v.match(/(UC[\w-]{22})/)||v.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/)([\w-]{11})/)||v.match(/^([\w-]{11})$/);return m?m[1]:''}
+
+/* kendi videon ve web siteleri */
+let vurl='',site='',webcur='';
+function media(){const sg=on&&view==='game';$('game').hidden=!sg;$('pad').hidden=!sg;if(!sg)held={};
+ const v=$('vid'),w=$('web'),sv=on&&view==='myvideo',sw=on&&view==='web';
+ v.hidden=!sv;v.muted=muted||!vol;v.volume=vol/10;if(!sv)v.pause();
+ w.hidden=!sw;const u=sw?site:'';if(u!==webcur){webcur=u;w.src=u||'about:blank'}
+ if(sw){const l=$('link');l.hidden=false;l.href=site;l.textContent='Site görünmüyorsa burada aç ↗'}}
+function address(t){t=t.trim();if(!t||/\s/.test(t))return '';
+ try{const u=new URL(/^https?:\/\//i.test(t)?t.replace(/^http:/i,'https:'):'https://'+t);return u.protocol==='https:'&&u.hostname.includes('.')&&u.host!==location.host?u.href:''}catch(e){return ''}}
+
+/* futbol oyunu */
+const gx=$('game').getContext('2d');let held={},G,last=0;
+const team=(side)=>[[60,180],[190,95],[190,265],[280,180]].map(([a,b],i)=>({x:side?640-a:a,y:b,hx:side?640-a:a,hy:b,k:i===0,side}));
+function kickoff(){G.p=[...team(0),...team(1)];G.b={x:320,y:180,vx:0,vy:0};G.cool=0}
+function newMatch(){G={s:[0,0],t:120,pause:0,msg:'',face:[1,0]};kickoff()}
+newMatch();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function move(p,tx,ty,sp,dt){const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);if(d>1){const m=Math.min(d,sp*dt);p.x+=dx/d*m;p.y+=dy/d*m}}
+function kick(dx,dy,v){const d=Math.hypot(dx,dy)||1;G.b.vx=dx/d*v;G.b.vy=dy/d*v;G.cool=.25;tone(180,.08,'square',.2)}
+const mine_=()=>G.p.filter(p=>!p.side&&!p.k).sort((a,c)=>Math.hypot(a.x-G.b.x,a.y-G.b.y)-Math.hypot(c.x-G.b.x,c.y-G.b.y))[0];
+function shoot(){const p=mine_(),b=G.b;if(G.t<=0||G.pause>0)return;if(Math.hypot(p.x-b.x,p.y-b.y)<30)kick(610-b.x,180+(held.u?-55:held.d?55:0)-b.y,520)}
+function step(dt){
+ if(G.t<=0)return;if(G.pause>0){G.pause-=dt;if(G.pause<=0){G.msg='';kickoff()}return}
+ G.t-=dt;G.cool-=dt;const b=G.b,me=mine_();
+ const dx=(held.r?1:0)-(held.l?1:0),dy=(held.d?1:0)-(held.u?1:0);if(dx||dy)G.face=[dx,dy];
+ const near=G.p.filter(p=>p.side&&!p.k).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];
+ for(const p of G.p){
+  if(p===me&&(dx||dy))move(p,p.x+dx*50,p.y+dy*50,150,dt);
+  else if(p.k)move(p,p.hx,clamp(b.y,130,230),p.side?80:110,dt);
+  else if(p===near)move(p,b.x+8,b.y,98,dt);
+  else if(p!==me)move(p,clamp(p.hx+(b.x-320)*.5,60,580),p.hy+(b.y-180)*.3,80,dt);
+  p.x=clamp(p.x,22,618);p.y=clamp(p.y,22,338);
+  const d=Math.hypot(b.x-p.x,b.y-p.y);
+  if(d<19&&G.cool<=0){
+   if(p.k)kick(p.side?-1:1,(b.y-180)/90,320);
+   else if(p.side){if(p.x<250)kick(30-p.x,180+(Math.random()*90-45)-p.y,360);else{b.vx=-135;b.vy=(180-p.y)*.5}}
+   else if(p===me){const f=dx||dy?[dx,dy]:G.face,m=Math.hypot(...f)||1;b.vx=f[0]/m*170;b.vy=f[1]/m*170}
+   else kick(610-p.x,180-p.y,300)}
+ }
+ b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-1.1*dt;b.vy*=1-1.1*dt;
+ if(b.y<20||b.y>340){b.vy*=-1;b.y=clamp(b.y,20,340)}
+ if(b.x<20||b.x>620){
+  if(b.y>125&&b.y<235){G.s[b.x<320?1:0]++;G.msg='GOOOL!';G.pause=1.6;[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.3,'square',.15),i*120))}
+  else{b.vx*=-1;b.x=clamp(b.x,20,620)}}
+}
+function draw(){const c=gx,R=(a,b,w,h,f)=>{c.fillStyle=f;c.fillRect(a,b,w,h)},O=(a,b,n,f)=>{c.fillStyle=f;c.beginPath();c.arc(a,b,n,0,7);c.fill()};
+ R(0,0,640,360,'#23743a');for(let i=0;i<8;i+=2)R(i*80,0,80,360,'#2a8243');
+ c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(20,20,600,320);c.strokeRect(20,100,80,160);c.strokeRect(540,100,80,160);c.beginPath();c.moveTo(320,20);c.lineTo(320,340);c.stroke();c.beginPath();c.arc(320,180,50,0,7);c.stroke();
+ R(4,125,16,110,'#fff8');R(620,125,16,110,'#fff8');
+ const me=mine_();for(const p of G.p){if(p===me)O(p.x,p.y,16,'#ffd166');O(p.x,p.y,12,p.side?(p.k?'#8ecae6':'#1d4ed8'):(p.k?'#ffb703':'#dc2626'));O(p.x,p.y-3,5,'#f1c27d')}
+ O(G.b.x,G.b.y,7,'#fff');O(G.b.x,G.b.y,3,'#111');
+ c.textAlign='center';c.font='bold 22px system-ui';R(210,4,220,30,'#000c');c.fillStyle='#fff';const t=Math.max(0,Math.ceil(G.t));c.fillText(`KIRMIZI ${G.s[0]} - ${G.s[1]} MAVİ   ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`,320,26,214);
+ const m=G.t<=0?(G.s[0]>G.s[1]?'KAZANDIN!':G.s[0]<G.s[1]?'KAYBETTİN':'BERABERE'):G.msg;if(m){c.font='bold 60px system-ui';c.lineWidth=8;c.strokeStyle='#000';c.strokeText(m,320,200);c.fillText(m,320,200)}
+ c.textAlign='start'}
+function loop(ms){const dt=Math.min(.04,(ms-last)/1000);last=ms;if(on&&view==='game'){step(dt);draw()}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ses */
+let ac,gain,beatN=0;
+function audio(){if(ac)return ac.resume();try{ac=new (window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.connect(ac.destination);setInterval(beat,320)}catch(e){}}
+function tone(f,d,type='sine',v=.3){if(!ac||muted||!vol)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v*vol/10,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(gain);o.start();o.stop(ac.currentTime+d)}
+function beat(){if(!on||view!=='tv'||source())return;beatN++;const k=CH[ch][1];
+ if(k==='muzik')tone([262,330,392,523,392,330][beatN%6],.28,'triangle',.25);
+ else if(k==='cocuk')tone([523,587,659,784,659,880,784,587][beatN%8],.2,'square',.08);
+ else if(k==='haber'&&beatN%12<3)tone([440,554,659][beatN%12],.4,'sine',.2);
+ else if(k==='spor'&&beatN%17===0)tone(2100,.35,'square',.08);
+ else if(k==='belge'&&beatN%5===0)tone(1400+Math.random()*900,.15,'sine',.12);
+ else if(k==='dizi'&&beatN%4===0)tone([220,262,196,247][(beatN/4)%4],1.1,'sine',.18);}
+
+/* görüntü */
+const x=$('cv').getContext('2d');
+const rect=(a,b,w,h,f)=>{x.fillStyle=f;x.fillRect(a,b,w,h)};
+const circ=(a,b,rad,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,rad,0,7);x.fill()};
+const grad=(a,b)=>{const g=x.createLinearGradient(0,0,0,360);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+function txt(s,a,b,size=22,f='#fff'){x.fillStyle=f;x.font='bold '+size+'px system-ui';x.fillText(s,a,b)}
+function person(a,b,col){circ(a,b,28,'#e8b896');circ(a,b-12,24,'#3b2a22');circ(a,b+4,23,'#e8b896');rect(a-42,b+32,84,110,col);circ(a-8,b,3,'#222');circ(a+8,b,3,'#222')}
+const scenes={
+ haber(t){rect(0,0,640,360,grad('#0b2a5b','#123f7a'));for(let i=0;i<9;i++)rect((i*90+t*20)%760-90,40,50,170,'#ffffff12');person(320,150+Math.sin(t*2),'#222b45');rect(318-5,165,14,3+Math.abs(Math.sin(t*9))*5,'#8a3b3b');rect(140,240,360,60,'#d9dee8');rect(0,310,640,34,'#b3121f');txt('TEMSİLİ HABER BANDI  •  Hava parçalı bulutlu  •  İyi seyirler',640-(t*90)%1200,334,20)},
+ spor(t){rect(0,0,640,360,'#267a3a');for(let i=0;i<8;i+=2)rect(i*80,0,80,360,'#2e8b45');x.strokeStyle='#fff';x.lineWidth=3;x.strokeRect(30,30,580,300);x.beginPath();x.moveTo(320,30);x.lineTo(320,330);x.arc(320,180,55,1.57,7.86);x.stroke();for(let i=0;i<10;i++)circ(90+i%5*115+Math.sin(t+i*2)*45,90+(i>4)*170+Math.cos(t*1.3+i)*50,10,i%2?'#e63946':'#f1faee');circ(320+Math.sin(t*1.7)*240,180+Math.sin(t*2.9)*120,6,'#ffd166');rect(220,8,200,28,'#000b');txt('MAVİ 1 - 1 KIRMIZI',232,29,18)},
+ cocuk(t){rect(0,0,640,360,grad('#7fd3ff','#d8f3ff'));circ(560,70,42,'#ffd23f');for(let i=0;i<3;i++){const a=(i*260+t*25)%800-80;circ(a,70+i*25,28,'#fff');circ(a+30,70+i*25,36,'#fff');circ(a+62,70+i*25,26,'#fff')}circ(150,420,190,'#7ac74f');circ(480,440,210,'#5fae3c');['#ff6b6b','#9b5de5','#ff9f1c'].forEach((col,i)=>{const a=170+i*150,b=260-Math.abs(Math.sin(t*3+i))*90;circ(a,b,38,col);circ(a-13,b-8,9,'#fff');circ(a+13,b-8,9,'#fff');circ(a-12,b-7,4,'#000');circ(a+14,b-7,4,'#000');x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.arc(a,b+8,14,.3,2.8);x.stroke()})},
+ belge(t){rect(0,0,640,360,grad('#f4a261','#ffe8c2'));circ(430,130,45,'#fff3b0');[['#8d6a9f',150,.5],['#55506e',210,1],['#2d3a3a',280,2]].forEach(([col,h,s])=>{x.fillStyle=col;x.beginPath();x.moveTo(0,360);for(let a=0;a<=640;a+=40)x.lineTo(a,h+Math.sin((a+t*30*s)/90)*40);x.lineTo(640,360);x.fill()});for(let i=0;i<5;i++){const a=(t*50+i*47)%740-50,b=90+i*13;x.strokeStyle='#222';x.lineWidth=3;x.beginPath();x.moveTo(a-10,b-Math.sin(t*8+i)*7);x.lineTo(a,b);x.lineTo(a+10,b-Math.sin(t*8+i)*7);x.stroke()}},
+ muzik(t){rect(0,0,640,360,'#14081f');for(let i=0;i<5;i++){x.fillStyle=`hsla(${i*70+t*40},90%,60%,.18)`;x.beginPath();x.moveTo(80+i*120,0);const e=80+i*120+Math.sin(t*2+i)*150;x.lineTo(e-70,360);x.lineTo(e+70,360);x.fill()}for(let i=0;i<24;i++){const h=20+Math.abs(Math.sin(t*4+i*.7)*Math.cos(t+i))*120;rect(20+i*25,360-h,18,h,`hsl(${i*14+t*30},85%,60%)`)}person(320,150+Math.sin(t*5)*6,'#e63980')},
+ dizi(t){rect(0,0,640,360,grad('#2b2d6e','#ff8c61'));circ(320,235,60,'#ffd29d');for(let i=0;i<14;i++){const h=50+(i*53)%110;rect(i*48,270-h,42,h,'#1b1a33');for(let j=12;j<h-10;j+=22)rect(i*48+10,270-h+j,8,10,(i+j+(t/3|0))%3?'#ffd166':'#33315a')}rect(0,270,640,90,'#16324f');for(let i=0;i<12;i++)rect(260+Math.sin(t*2+i)*14,278+i*7,120-i*6,2,'#ffd29d66');person(170,225,'#111');person(245,235,'#6d213c');rect(0,0,640,24,'#000');rect(0,336,640,24,'#000')}
+};
+function frame(ms){const t=ms/1000;if(on){if(view==='video'){scenes[['muzik','spor','belge','dizi'][sel%4]](t);rect(20,330,600,6,'#fff5');rect(20,330,(t*8)%600,6,'#ffd166');txt('▶ '+playing+' (temsili)',22,312,20)}else scenes[CH[ch][1]](t);
+ if(Date.now()<staticT)for(let i=0;i<700;i++)rect(Math.random()*640,Math.random()*360,14,4,`hsl(0,0%,${Math.random()*100}%)`)}requestAnimationFrame(frame)}
+
+/* arayüz */
+const clock=()=>new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+function render(){
+ const ui=$('ui'),o=$('osd');ui.hidden=!on||['tv','video','myvideo','web','game'].includes(view);ui.className=os;
+ ui.style.backgroundImage='';
+ if(view==='home'){
+  ui.style.backgroundImage=`linear-gradient(#0003,#0000 40%,#000a),${photo?`url("${photo}")`:WALL[os]}`;
+  ui.innerHTML=os==='android'
+   ?`<div class="top"><div class="tabs"><span>Ana Sayfa</span><span>Uygulamalar</span><span>Android TV modu</span></div><span>${clock()}</span></div><div><div class="cap">Favoriler</div>${tiles(0)}<div class="cap">Kanallar ve rehber</div>${tiles(1)}</div>`
+   :`<div class="top"><span>Apple TV modu</span><span>${clock()}</span></div><div class="dock">${tiles(0)}${tiles(1)}</div>`;
+ }else if(view==='app'){
+  ui.innerHTML=`<div class="top"><span>${app}</span><span>örnek ekran · ${clock()}</span></div><div class="list">${APPS[app][1].map((n,i)=>`<div class="li ${i===sel?'f':''}" data-i="${i}">▶ ${n}</div>`).join('')}</div><div>OK: oynat · Geri: ana ekran</div>`;
+ }else if(view==='guide'){
+  const start=Math.max(0,Math.min(sel-3,CH.length-7));
+  ui.innerHTML=`<div class="top"><span>Yayın rehberi (temsili)</span><span>${clock()}</span></div><div class="list">${CH.slice(start,start+7).map((k,i)=>`<div class="li ${start+i===sel?'f':''}" data-i="${start+i}"><span>${start+i+1}</span><span>${k[0]}</span><span>${k[3]}</span></div>`).join('')}</div>`;
+ }
+ let h='';
+ if(on&&view==='tv'&&!source()){h=`<div class="bug">${CH[ch][0]}</div><div class="tag">TEMSİLİ GÖRÜNTÜ</div>`;
+  if(Date.now()<bannerT)h+=`<div class="banner"><b class="n">${ch+1}</b><div><b>${CH[ch][0]}</b><br>${CH[ch][3]}</div><span style="margin-left:auto">${clock()}</span></div>`}
+ if(on&&num)h+=`<div class="tag" style="font-size:7cqw">${num}</div>`;
+ if(on&&!live()&&Date.now()<volT)h+=`<div class="vol">${muted?'Sessiz':'Ses '+vol}<i style="width:${muted?0:vol*10}%"></i></div>`;
+ o.innerHTML=h;
+ const l=$('link');const url=view==='tv'?CH[ch][2]:(view==='app'||view==='video')?APPS[app][0]:'';
+ l.hidden=!on||!url;if(url){l.href=url;l.textContent=view==='tv'?`Gerçek ${CH[ch][0]} yayınını aç ↗`:`Gerçek ${app} sitesini aç ↗`}
+ $('led').className=on?'on':'';
+ player();
+ media();
+}
+const later=()=>setTimeout(render,3100);
+function tune(i){ch=(i+CH.length)%CH.length;view='tv';staticT=Date.now()+250;bannerT=Date.now()+3000;later();save()}
+function open(n){
+ if(n==='Canlı TV')return tune(ch);
+ if(n==='Rehber'){view='guide';sel=ch;return}
+ if(APPS[n]){app=n;view='app';sel=0;return}
+ tune(CH.findIndex(k=>k[0]===n));
+}
+function power(){
+ on=!on;num='';$('off').style.opacity=on?0:1;$('off').style.pointerEvents=on?'none':'auto';
+ const b=$('boot');clearTimeout(power.t);
+ if(on){view='home';b.hidden=false;b.textContent='SALON TV';[392,523,659].forEach((f,i)=>setTimeout(()=>tone(f,.5),i*180));power.t=setTimeout(()=>{b.hidden=true},1500)}else b.hidden=true;
+}
+function press(k){
+ audio();
+ if(k==='full'){document.body.classList.add('big');return}
+ tone(900,.05,'sine',.12);
+ if(k==='power'){power();return render()}
+ if(!on)return;
+ $('boot').hidden=true;
+ const dir={up:-1,down:1,left:-1,right:1}[k];
+ if(k==='os'){os=os==='android'?'apple':'android';view='home';save()}
+ else if(k==='home'){view='home'}
+ else if(k==='tv')tune(ch);
+ else if(k==='guide'){view='guide';sel=ch}
+ else if(k==='back'){view=view==='video'?'app':'home'}
+ else if(k==='vu'||k==='vd'){vol=Math.max(0,Math.min(10,vol+(k==='vu'?1:-1)));muted=false;volT=Date.now()+2000;setTimeout(render,2100);save()}
+ else if(k==='mute'){muted=!muted;volT=Date.now()+2000;setTimeout(render,2100)}
+ else if(k==='cu'||k==='cd')tune(ch+(k==='cu'?1:-1));
+ else if(dir){
+  if(view==='home'){if(k==='up'||k==='down')r=(r+dir+2)%2;else c=(c+dir+4)%4}
+  else if(view==='tv')tune(ch-dir);
+  else if(view==='guide')sel=(sel+dir+CH.length)%CH.length;
+  else if(view==='app')sel=(sel+dir+5)%5;
+ }else if(k==='ok'){
+  if(view==='game')shoot();else
+  if(view==='myvideo'){const v=$('vid');v.paused?v.play().catch(()=>{}):v.pause()}else
+  if(view==='home')open(ROWS[r][c]);
+  else if(view==='guide')tune(sel);
+  else if(view==='app'){playing=app+': '+APPS[app][1][sel];view='video'}
+  else if(view==='tv'){bannerT=Date.now()+3000;later()}
+ }
+ render();
+}
+function digit(d){audio();if(!on)return;tone(900,.05);num=(num+d).slice(-2);clearTimeout(timer);timer=setTimeout(()=>{const n=+num;num='';if(n>=1&&n<=CH.length)tune(n-1);render()},1200);render()}
+$('nums').innerHTML=[1,2,3,4,5,6,7,8,9,'',0,''].map(n=>n===''?'<span></span>':`<button data-d="${n}">${n}</button>`).join('');
+$('remote').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.d!==undefined?digit(b.dataset.d):press(b.dataset.k)};
+$('ui').onclick=e=>{const b=e.target.closest('[data-r],[data-i]');if(!b)return;if(b.dataset.r!==undefined){r=+b.dataset.r;c=+b.dataset.c}else sel=+b.dataset.i;press('ok')};
+$('off').onclick=()=>press('power');
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Backspace:'back',Escape:'back',h:'home',m:'mute','+':'vu','-':'vd'};if(/^\d$/.test(e.key))digit(e.key);else if(m[e.key]){e.preventDefault();press(m[e.key])}});
+$('add').onclick=()=>{const n=CH[ch][0],v=$('src').value,id=parse(v);
+ if(v.trim()&&!id){$('msg').textContent='Bu bağlantıyı tanıyamadım. Canlı videonun bağlantısını yapıştır.';return}
+ if(id)mine[n]=id;else delete mine[n];
+ try{localStorage.setItem('salontv-src',JSON.stringify(mine))}catch(e){}
+ $('src').value='';$('msg').textContent=n+(id?' için yayın kaydedildi.':' için eklediğin yayın silindi.');render()};
+$('photo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ const img=new Image(),u=URL.createObjectURL(f);
+ img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+  photo=cv.toDataURL('image/jpeg',.82);
+  try{localStorage.setItem('salontv-photo',photo);$('msg').textContent='Fotoğraf ana ekrana kondu.'}catch(_){$('msg').textContent='Fotoğraf kondu ama kaydedilemedi; sayfayı kapatınca gider.'}
+  if(!on)power();view='home';render();scrollTo(0,0)};
+ img.onerror=()=>{$('msg').textContent='Bu fotoğraf açılamadı, başka bir tane dene.'};
+ img.src=u};
+$('nophoto').onclick=()=>{photo='';try{localStorage.removeItem('salontv-photo')}catch(e){}$('msg').textContent='Fotoğraf kaldırıldı.';render()};
+$('video').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(!on)power();clearTimeout(power.t);$('boot').hidden=true;
+ if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(f);view='myvideo';$('vid').src=vurl;render();scrollTo(0,0);
+ $('vid').play().catch(()=>{$('msg').textContent='Videoyu başlatmak için oynat düğmesine dokun.'})};
+$('vid').onerror=()=>{$('msg').textContent='Bu video açılamadı, başka bir tane dene.'};
+function visit(){const u=address($('url').value);
+ if(!u){$('msg').textContent='Adresi anlayamadım. Örnek: wikipedia.org';return}
+ if(!on)power();clearTimeout(power.t);$('boot').hidden=true;
+ site=u;view='web';scrollTo(0,0);$('url').blur();$('msg').textContent='Bazı siteler başka sayfanın içinde açılmaya izin vermez.';render()}
+$('go').onclick=visit;$('url').onkeydown=e=>{if(e.key==='Enter')visit()};
+$('close').onclick=()=>document.body.classList.remove('big');
+$('console').onclick=()=>{audio();if(!on)power();clearTimeout(power.t);$('boot').hidden=true;view='game';render();scrollTo(0,0)};
+for(const b of document.querySelectorAll('#pad [data-m]')){const m=b.dataset.m,up=()=>held[m]=false;
+ b.onpointerdown=e=>{e.preventDefault();audio();if(m==='shoot')shoot();else held[m]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=up;b.oncontextmenu=e=>e.preventDefault()}
+$('restart').onclick=newMatch;
+const KEY={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'};
+addEventListener('keydown',e=>{if(view==='game'&&KEY[e.key])held[KEY[e.key]]=true});addEventListener('keyup',e=>{if(KEY[e.key])held[KEY[e.key]]=false});
+render();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
